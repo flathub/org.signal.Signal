@@ -64,8 +64,8 @@ modules:
     sources:
       - type: file
         dest-filename: signal-desktop_amd64.deb
-        url: https://updates.signal.org/desktop/apt/pool/s/signal-desktop/signal-desktop_8.36.0_amd64.deb
-        sha256: 45381fe0d4872770fbc68e1fadecff1c77549ec91af6d17cee69b8b5859a4a14
+        url: https://updates.signal.org/desktop/apt/pool/s/signal-desktop/signal-desktop_8.37.0_amd64.deb
+        sha256: a8783bbadf7a4eefc5e3191a5b4667b2fb14499f53567b4cc74a3648994c9e93
         only-arches: [x86_64]
         x-checker-data:
           type: debian-repo
@@ -76,8 +76,8 @@ modules:
           component: main
       - type: file
         dest-filename: signal-desktop_arm64.deb
-        url: https://updates.signal.org/desktop/apt-arm64/pool/s/signal-desktop/signal-desktop_8.36.0_arm64.deb
-        sha256: f67aefd10e6d800ad36982a47d9c4c7382ceb1ee62fbe175fe4b6243385e7d9b
+        url: https://updates.signal.org/desktop/apt-arm64/pool/s/signal-desktop/signal-desktop_8.37.0_arm64.deb
+        sha256: b7e4d54d25fbea987c77d40e15eef0ab5c17a5cf1649db807b18a73d568910c2
         only-arches: [aarch64]
         x-checker-data:
           type: debian-repo
