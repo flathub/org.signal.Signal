@@ -71,6 +71,7 @@ modules:
         x-checker-data:
           type: debian-repo
           package-name: signal-desktop-beta
+          update-group: signal-desktop-beta
           root: https://updates.signal.org/desktop/apt
           dist: xenial
           component: main
@@ -82,6 +83,7 @@ modules:
         x-checker-data:
           type: debian-repo
           package-name: signal-desktop-beta
+          update-group: signal-desktop-beta
           root: https://updates.signal.org/desktop/apt-arm64
           dist: stable
           component: main
