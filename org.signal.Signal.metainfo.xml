@@ -43,9 +43,13 @@
     <id>signal-desktop.desktop</id>
   </provides>
   <releases>
+    <release version="8.38.0" date="2026-12-10">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.38.0</url>
+      <description></description>
+    </release>
     <release version="8.37.0" date="2026-12-03">
       <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.37.0</url>
-      <description></description>
+      <description/>
     </release>
     <release version="8.36.0" date="2026-11-19">
       <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.36.0</url>
