@@ -104,22 +104,15 @@ modules:
         rm -f webrtc.tar.bz2
         # Build @signalapp/libsignal-client's native addon from source: its own
         # "install" script is a no-op, so pnpm install otherwise leaves the shipped
-        # prebuilt in place. build_node_bridge.py needs only cargo/protoc/node, so
-        # extract just those toolchain components, skipping install.sh's copy step.
-        # The fetched tarball's name carries the pinned nightly date.
-        rust_tarball=$(ls "libsignal-rust-nightly-"*"-${rust_triple}.tar.gz")
-        pinned_rust=${rust_tarball#libsignal-rust-}
-        pinned_rust=${pinned_rust%-${rust_triple}.tar.gz}
-        mkdir -p "${FLATPAK_BUILDER_BUILDDIR}/rust-nightly-libsignal"
-        for component in rustc cargo "rust-std-${rust_triple}"; do
-          tar -xzf "${rust_tarball}" --strip-components=2 -C "${FLATPAK_BUILDER_BUILDDIR}/rust-nightly-libsignal" "rust-nightly-${rust_triple}/${component}"
-        done
-        # Warn (don't fail) if a bump moved libsignal off the nightly this manifest fetches.
+        # prebuilt in place. libsignal builds on stable Rust, so use the SDK's
+        # rust-stable; build_node_bridge.py also needs protoc and node.
+        # Warn (don't fail) if a bump moved libsignal past the installed stable.
         required_rust=$(cat libsignal-src/rust-toolchain)
-        [ "$required_rust" = "${pinned_rust}" ] ||
-          echo "warning: libsignal-src/rust-toolchain says ${required_rust}, but this manifest still pins ${pinned_rust}" >&2
+        installed_rust=$(rustc --version | cut -d' ' -f2)
+        printf '%s\n%s\n' "$required_rust" "$installed_rust" | sort -C -V ||
+          echo "warning: libsignal pins rust-toolchain ${required_rust}, newer than installed rust-stable ${installed_rust}" >&2
         (
-          export PATH="${FLATPAK_BUILDER_BUILDDIR}/rust-nightly-libsignal/bin:${FLATPAK_BUILDER_BUILDDIR}/protoc/bin:${PATH}"
+          export PATH="${FLATPAK_BUILDER_BUILDDIR}/protoc/bin:${PATH}"
           sed -i "s#directory = \"cargo/vendor\"#directory = \"${CARGO_HOME}/vendor\"#" "${CARGO_HOME}/config"
           # build_node_bridge.py unconditionally scans this (part of cargo's normal registry cache, which our vendored setup doesn't create).
           mkdir -p "${CARGO_HOME}/registry/src"
@@ -129,8 +122,7 @@ modules:
         # The prebuilds copy is stripped by build_node_bridge.py; take the unstripped library from cargo.
         install -m 0755 "libsignal-src/target/${rust_triple}/release/libsignal_node.so" "${FLATPAK_BUILDER_BUILDDIR}/libsignal-client.node"
         # Not needed once we have the addon.
-        rm -rf libsignal-src/target "${FLATPAK_BUILDER_BUILDDIR}/rust-nightly-libsignal" "${FLATPAK_BUILDER_BUILDDIR}/protoc"
-        rm -f "${rust_tarball}"
+        rm -rf libsignal-src/target "${FLATPAK_BUILDER_BUILDDIR}/protoc"
         # Skip pnpm 11's online supply-chain verification (needs registry metadata we don't have offline); we trust this pinned lockfile.
         echo "trustLockfile: true" >> pnpm-workspace.yaml
         pnpm install --offline --frozen-lockfile
@@ -273,16 +265,6 @@ modules:
           tag-data-url: '"https://raw.githubusercontent.com/signalapp/Signal-Desktop/" + $parent.new.tag + "/package.json"'
           tag-query: '"v" + .dependencies["@signalapp/libsignal-client"]'
           version-query: '$tag | ltrimstr("v")'
-      - type: file
-        url: https://static.rust-lang.org/dist/2026-07-16/rust-nightly-x86_64-unknown-linux-gnu.tar.gz
-        sha256: 2b582b6523c590584d3184b9d3e1534b08fa363357ba81a95470bf9247a6d05e
-        dest-filename: libsignal-rust-nightly-2026-07-16-x86_64-unknown-linux-gnu.tar.gz
-        only-arches: [x86_64]
-      - type: file
-        url: https://static.rust-lang.org/dist/2026-07-16/rust-nightly-aarch64-unknown-linux-gnu.tar.gz
-        sha256: dfbd808045e0f5091772f5cc2d13a16db26295396f66420ba8d0d41db600bb49
-        dest-filename: libsignal-rust-nightly-2026-07-16-aarch64-unknown-linux-gnu.tar.gz
-        only-arches: [aarch64]
       # RingRTC's own "protobuf" crate needs a protoc binary at build time.
       - type: archive
         url: https://github.com/protocolbuffers/protobuf/releases/download/v29.3/protoc-29.3-linux-x86_64.zip
