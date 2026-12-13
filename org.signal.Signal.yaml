@@ -124,7 +124,7 @@ modules:
           # build_node_bridge.py unconditionally scans this (part of cargo's normal registry cache, which our vendored setup doesn't create).
           mkdir -p "${CARGO_HOME}/registry/src"
           cd libsignal-src/node
-          python3 build_node_bridge.py --copy-to-prebuilds
+          python3 build_node_bridge.py
         )
         # The prebuilds copy is stripped by build_node_bridge.py; take the unstripped library from cargo.
         install -m 0755 "libsignal-src/target/${rust_triple}/release/libsignal_node.so" "${FLATPAK_BUILDER_BUILDDIR}/libsignal-client.node"
