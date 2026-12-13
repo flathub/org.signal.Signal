@@ -113,6 +113,8 @@ modules:
           echo "warning: libsignal pins rust-toolchain ${required_rust}, newer than installed rust-stable ${installed_rust}" >&2
         (
           export PATH="${FLATPAK_BUILDER_BUILDDIR}/protoc/bin:${PATH}"
+          # build_node_bridge.py builds two fat-LTO cdylibs in one cargo call; one job at a time keeps peak memory low enough for small (aarch64) builders.
+          export CARGO_BUILD_JOBS=1
           sed -i "s#directory = \"cargo/vendor\"#directory = \"${CARGO_HOME}/vendor\"#" "${CARGO_HOME}/config"
           # build_node_bridge.py unconditionally scans this (part of cargo's normal registry cache, which our vendored setup doesn't create).
           mkdir -p "${CARGO_HOME}/registry/src"
