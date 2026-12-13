@@ -128,7 +128,10 @@ modules:
         pnpm install --offline --frozen-lockfile
         mkdir -p node_modules/@signalapp/ringrtc/build/linux
         install -m 0755 "${FLATPAK_BUILDER_BUILDDIR}/libringrtc-${node_arch}.node" "node_modules/@signalapp/ringrtc/build/linux/libringrtc-${node_arch}.node"
-        install -m 0755 "${FLATPAK_BUILDER_BUILDDIR}/libsignal-client.node" "node_modules/@signalapp/libsignal-client/prebuilds/linux-${node_arch}/@signalapp+libsignal-client.node"
+        # Since 0.108 the prebuilt lives in the sibling @signalapp/libsignal-client-linux package, which pnpm places next to the real libsignal-client directory.
+        libsignal_linux="$(dirname "$(realpath node_modules/@signalapp/libsignal-client)")/libsignal-client-linux"
+        [ -d "${libsignal_linux}" ] || { echo "error: ${libsignal_linux} not found" >&2; exit 1; }
+        install -D -m 0755 "${FLATPAK_BUILDER_BUILDDIR}/libsignal-client.node" "${libsignal_linux}/prebuilds/linux-${node_arch}/@signalapp+libsignal-client.node"
         # Build @signalapp/sqlcipher's native addon from source: it ships a prebuilt
         # (found automatically by node-gyp-build, so pnpm install never compiles it),
         # overwritten below with our own build using node-sqlcipher's pinned nightly.
