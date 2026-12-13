@@ -2,11 +2,8 @@
 name: Build
 
 on:
+  # No path filter: a skipped run would leave a required check pending.
   pull_request:
-    paths-ignore: ["README.md"]
-  push:
-    branches: ["claude/**"]
-    paths-ignore: ["README.md"]
   workflow_dispatch:
 
 concurrency:
