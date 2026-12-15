@@ -37,7 +37,8 @@ jobs:
       - name: Install flatpak and flatpak-builder
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          # flatpak-builder unpacks zip sources (protoc) with bsdunzip; it is only pulled in by luck of apt resolution otherwise.
+          sudo apt-get install -y flatpak flatpak-builder libarchive-tools
           # bubblewrap needs unprivileged user namespaces
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
