@@ -1,0 +1,263 @@
+name: Release
+# Checks upstream for a new stable Signal-Desktop release, bumps the manifest,
+# regenerates the vendored sources, builds the Flatpak, and publishes it as an
+# OSTree repo on GitHub Pages plus a .flatpak bundle on a GitHub release.
+#
+# Branches: the default branch builds OSTree branch "stable" and is the only one
+# that bumps upstream versions or creates releases. Pushes to test/** build the
+# manifest as committed into OSTree branch "test-..." of the same repo, which
+# keeps every branch's latest commit (the previous repo is pulled from Pages).
+#
+# Setup: Settings > Pages > Source: "GitHub Actions".
+# Optional: secret GPG_PRIVATE_KEY (ASCII-armored, no passphrase) to sign the repo.
+on:
+  push:
+    branches: [master, "test/**"]
+    paths-ignore: ["README.md"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if this version already has a release
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  BRANCH: ${{ github.ref_name }}
+  IS_DEFAULT: ${{ github.ref_name == github.event.repository.default_branch }}
+  APP_ID: org.signal.Signal
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.state.outputs.version }}
+      needs_build: ${{ steps.state.outputs.needs_build }}
+      is_default: ${{ env.IS_DEFAULT }}
+      ostree_branch: ${{ steps.state.outputs.ostree_branch }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - id: before
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Bumps Signal-Desktop, node-sqlcipher, RingRTC and libsignal tags/commits
+      # per the x-checker-data in the manifest; commits locally, no PR.
+      # With no newer Signal-Desktop, the dependent json checkers see an empty
+      # $parent.new.tag and 404, failing the step although nothing is wrong.
+      - uses: docker://ghcr.io/flathub/flatpak-external-data-checker:latest
+        if: env.IS_DEFAULT == 'true'
+        continue-on-error: true
+        env:
+          GIT_AUTHOR_NAME: Flatpak External Data Checker
+          GIT_COMMITTER_NAME: Flatpak External Data Checker
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --update --commit-only org.signal.Signal.yaml
+
+      - name: Push bump
+        if: env.IS_DEFAULT == 'true'
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" .
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # WebRTC pins follow the RingRTC tag but have no x-checker-data.
+          pip install -q pyyaml
+          python3 .github/scripts/bump-webrtc.py
+          if ! git diff --quiet; then
+            git -c user.name="Flatpak External Data Checker" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -qam "Update WebRTC to match RingRTC"
+          fi
+          if [ "$(git rev-parse HEAD)" != "${{ steps.before.outputs.sha }}" ]; then
+            git push origin "HEAD:${BRANCH}"
+          fi
+
+      - name: Decide whether a build is needed
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          version=$(python3 -c 'import yaml; print(yaml.safe_load(open("org.signal.Signal.yaml"))["modules"][0]["sources"][0]["tag"].lstrip("v"))')
+          # Pushes, forced runs and non-default branches always build; the daily
+          # schedule builds only versions that have no release yet.
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "$FORCE" = true ] || [ "$IS_DEFAULT" != true ] \
+              || ! gh release view "v${version}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            needs=true
+          else
+            needs=false
+          fi
+          if [ "$IS_DEFAULT" = true ]; then
+            ob=stable
+          else
+            ob=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "ostree_branch=${ob}" >> "$GITHUB_OUTPUT"
+          echo "needs_build=${needs}" >> "$GITHUB_OUTPUT"
+          echo "Manifest at ${version}, build needed: ${needs}" >> "$GITHUB_STEP_SUMMARY"
+
+  regenerate:
+    needs: check
+    if: needs.check.outputs.needs_build == 'true' && needs.check.outputs.is_default == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/regenerate-sources.yaml
+    with:
+      ref: ${{ github.ref_name }}
+
+  build:
+    needs: [check, regenerate]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.needs_build == 'true' && (needs.regenerate.result == 'success' || needs.regenerate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update
+          # flatpak-builder unpacks zip sources (protoc) with bsdunzip; it is only pulled in by luck of apt resolution otherwise.
+          sudo apt-get install -y flatpak flatpak-builder libarchive-tools gnupg ostree
+          # bubblewrap needs unprivileged user namespaces
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Install flatpak-builder-lint
+        run: flatpak install --user -y flathub org.flatpak.Builder
+
+      - name: Import signing key
+        id: gpg
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
+            gpg --batch --export "$fpr" > "$RUNNER_TEMP/pubkey.gpg"
+            echo "fpr=$fpr" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Earlier branches live only in the published repo; start from it.
+      - name: Restore published repo
+        run: |
+          base="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          ostree init --repo=repo --mode=archive-z2
+          if curl -fsI "$base/repo/config" >/dev/null; then
+            ostree remote add --repo=repo --no-gpg-verify prev "$base/repo"
+            ostree pull --repo=repo --mirror prev
+            ostree remote delete --repo=repo prev
+          fi
+
+      # Lint results are informational; they never fail the build.
+      - name: Lint manifest
+        continue-on-error: true
+        run: |
+          {
+            echo '### flatpak-builder-lint: manifest'
+            echo '```'
+            flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest org.signal.Signal.yaml || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        run: |
+          sign=()
+          [ -n "${{ steps.gpg.outputs.fpr }}" ] && sign=(--gpg-sign="${{ steps.gpg.outputs.fpr }}")
+          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+            --install-deps-from=flathub --default-branch=${{ needs.check.outputs.ostree_branch }} \
+            --repo=repo "${sign[@]}" builddir org.signal.Signal.yaml
+          flatpak build-update-repo --prune --prune-depth=0 "${sign[@]}" \
+            --title="Signal Desktop (unofficial)" repo
+
+      - name: Lint repo
+        continue-on-error: true
+        run: |
+          {
+            echo '### flatpak-builder-lint: repo'
+            echo '```'
+            flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build bundle
+        run: |
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "Signal-${{ needs.check.outputs.version }}-${{ needs.check.outputs.ostree_branch }}-x86_64.flatpak" \
+            "$APP_ID" "${{ needs.check.outputs.ostree_branch }}"
+
+      - name: Assemble site
+        run: |
+          owner=${GITHUB_REPOSITORY_OWNER,,}
+          base="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}"
+          mkdir site
+          mv repo site/repo
+          key=""
+          [ -f "$RUNNER_TEMP/pubkey.gpg" ] && key="$RUNNER_TEMP/pubkey.gpg"
+          .github/scripts/make-site.sh site "$base" $key
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: "*.flatpak"
+          retention-days: 3
+          compression-level: 0
+
+  deploy:
+    needs: [check, build]
+    # Explicit: the implicit success() also fails on the skipped regenerate job upstream of build.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: bundle
+
+      # The release doubles as the "already built" marker checked by the check job,
+      # so it is created only after a successful deploy.
+      - name: Create release
+        if: needs.check.outputs.is_default == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release delete "v${VERSION}" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "v${VERSION}" --repo "$GITHUB_REPOSITORY" \
+            --target "$BRANCH" --title "Signal Desktop ${VERSION}" \
+            --notes "Unofficial Flatpak build of Signal-Desktop ${VERSION}." \
+            *.flatpak

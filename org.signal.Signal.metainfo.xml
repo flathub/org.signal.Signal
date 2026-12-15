@@ -44,30 +44,39 @@
   </provides>
   <releases>
     <release version="8.38.0" date="2026-12-10">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.38.0</url>
       <description></description>
     </release>
     <release version="8.37.0" date="2026-12-03">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.37.0</url>
       <description/>
     </release>
     <release version="8.36.0" date="2026-11-19">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.36.0</url>
       <description/>
     </release>
     <release version="8.35.0" date="2026-11-11">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.35.0</url>
       <description/>
     </release>
     <release version="8.34.0" date="2026-11-05">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.34.0</url>
       <description/>
     </release>
     <release version="8.33.0" date="2026-10-28">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.33.0</url>
       <description/>
     </release>
     <release version="8.32.0" date="2026-10-20">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.32.0</url>
       <description/>
     </release>
     <release version="8.31.0" date="2026-10-15">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.31.0</url>
       <description/>
     </release>
     <release version="8.30.0" date="2026-10-07">
+      <url type="details">https://github.com/signalapp/Signal-Desktop/releases/tag/v8.30.0</url>
       <description/>
     </release>
     <release version="8.29.0" date="2026-10-01">

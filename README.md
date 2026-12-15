@@ -12,6 +12,15 @@ Note that this is an **unofficial** redistribution.
 flatpak install flathub org.signal.Signal
 ```
 
+### From this fork's repository (unofficial, auto-built)
+
+```bash
+flatpak remote-add --user --if-not-exists signal-unofficial https://OWNER.github.io/REPO/signal.flatpakrepo
+flatpak install --user signal-unofficial org.signal.Signal
+```
+
+Built by `.github/workflows/release.yaml`. Enable Pages (Source: GitHub Actions); optionally set the `GPG_PRIVATE_KEY` secret to sign the repo.
+
 ## Options
 
 You can set the following environment variables:

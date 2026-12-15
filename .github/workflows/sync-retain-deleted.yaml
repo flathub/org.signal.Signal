@@ -1,0 +1,72 @@
+name: Sync retain-deleted branch
+# Keeps the patched branch current: after each successful Release run on the
+# default branch, merge the default branch into PATCH_BRANCH, check that the
+# patch still applies to the pinned Signal-Desktop tag, push, and start a build.
+# Any failure (merge conflict, patch no longer applies) leaves the branch at its
+# last good state and fails this run, so GitHub's failed-workflow notification
+# is the signal to fix the patch by hand.
+#
+# A merge that changes .github/workflows can't be pushed with GITHUB_TOKEN. For
+# that, add a PAT with contents and workflows write as secret SYNC_TOKEN.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch: {}
+
+concurrency:
+  group: sync-retain-deleted
+  cancel-in-progress: false
+
+env:
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  PATCH_BRANCH: retain-deleted-messages
+  PATCH_FILE: patches/0001-retain-deleted-and-view-once-message-contents.patch
+  HAVE_PAT: ${{ secrets.SYNC_TOKEN != '' }}
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: ${{ env.PATCH_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Merge the default branch
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge-base --is-ancestor "origin/${DEFAULT_BRANCH}" HEAD; then
+            echo "${PATCH_BRANCH} already contains ${DEFAULT_BRANCH}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git merge --no-edit -m "Merge ${DEFAULT_BRANCH} into ${PATCH_BRANCH}" "origin/${DEFAULT_BRANCH}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check the patch against the pinned Signal-Desktop tag
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          tag=$(python3 -c 'import yaml; print(yaml.safe_load(open("org.signal.Signal.yaml"))["modules"][0]["sources"][0]["tag"])')
+          git clone -q --depth 1 --branch "$tag" https://github.com/signalapp/Signal-Desktop.git "$RUNNER_TEMP/Signal-Desktop"
+          git -C "$RUNNER_TEMP/Signal-Desktop" apply --check "$GITHUB_WORKSPACE/$PATCH_FILE"
+          echo "Patch applies to Signal-Desktop ${tag}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Push and build
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push origin "HEAD:${PATCH_BRANCH}"
+          # Pushes made with GITHUB_TOKEN don't trigger workflows; a PAT push does.
+          if [ "$HAVE_PAT" != "true" ]; then
+            gh workflow run release.yaml --repo "$GITHUB_REPOSITORY" --ref "$PATCH_BRANCH"
+          fi
