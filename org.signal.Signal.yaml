@@ -193,8 +193,8 @@ modules:
       # moves, so the checker below cannot be left to bump it unattended.
       - type: git
         url: https://github.com/signalapp/Signal-Desktop.git
-        tag: v8.38.0
-        commit: 3a07c855faf1d584a012983462b6f7d50ac697ed
+        tag: v8.39.1
+        commit: 6f9c4d712cef2cce9058d0427c1cf782a5e2953e
         x-checker-data:
           type: git
           # Stable releases only; beta tags look like v8.28.0-beta.3.
@@ -212,8 +212,8 @@ modules:
       # @signalapp/sqlcipher, built from source instead of using its prebuilt.
       - type: git
         url: https://github.com/signalapp/node-sqlcipher.git
-        commit: 0efcacbbc81360e3be5aa414109d12e50bb72642
-        tag: v4.1.0
+        commit: cf5fed4464d583c00f11334303bad90a707a40c8
+        tag: v4.2.0
         dest: sqlcipher-src
         x-checker-data:
           type: json
@@ -237,8 +237,8 @@ modules:
       # own checksums; rust-toolchain fitness is checked at build time.
       - type: git
         url: https://github.com/signalapp/ringrtc.git
-        commit: a9c4d571d4f962b69ae33af27df0077c14ee6d8a
-        tag: v2.76.0
+        commit: c7bb55a71a65e1711b7c76c31ec31c6f69ae96e3
+        tag: v2.77.0
         dest: ringrtc-src
         x-checker-data:
           type: json
@@ -260,8 +260,8 @@ modules:
       # @signalapp/libsignal-client, built from source instead of using its prebuilt.
       - type: git
         url: https://github.com/signalapp/libsignal.git
-        commit: b248c7c0fff748b3a105cdd224e9205144996b6c
-        tag: v0.108.8
+        commit: ed4fb2a9f2d5b531db2bc16ecf047533aad185f1
+        tag: v0.109.3
         dest: libsignal-src
         x-checker-data:
           type: json
