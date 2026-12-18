@@ -248,13 +248,13 @@ modules:
           tag-query: '"v" + .dependencies["@signalapp/ringrtc"]'
           version-query: '$tag | ltrimstr("v")'
       - type: file
-        url: https://build-artifacts.signal.org/libraries/webrtc-8037f-linux-x64-release.tar.bz2
-        sha256: e57f3ae385328e9bb433ee0597411a6527cf4f02c41b5205c480dcff961d0e98
+        url: https://build-artifacts.signal.org/libraries/webrtc-8037h-linux-x64-release.tar.bz2
+        sha256: dc061eede2a41701a523f6953beedfb8da7c10ea1fdae22e22f9924f92c6548c
         dest-filename: webrtc.tar.bz2
         only-arches: [x86_64]
       - type: file
-        url: https://build-artifacts.signal.org/libraries/webrtc-8037f-linux-arm64-release.tar.bz2
-        sha256: 04583afb8529b31650a20cf0257641543b0aa014f6e14f28de14b864f9239520
+        url: https://build-artifacts.signal.org/libraries/webrtc-8037h-linux-arm64-release.tar.bz2
+        sha256: bc830848186d82902195cce49023b52871b1d03829fd46f204ded0829a25a58b
         dest-filename: webrtc.tar.bz2
         only-arches: [aarch64]
       # @signalapp/libsignal-client, built from source instead of using its prebuilt.
