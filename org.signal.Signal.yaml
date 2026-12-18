@@ -15,8 +15,12 @@ finish-args:
   - --socket=wayland
   # Audio Access
   - --socket=pulseaudio
-  # All devices (camera, microphone for calls)
-  - --device=all
+  # GPU acceleration
+  - --device=dri
+  # We don't actually need input but flatpak requires it as a fallback
+  # to have camera access in the device-if line below.
+  - --device=input
+  - --device-if=all:!has-input-device
   # Network Access
   - --share=network
   # We need to be able to inhibit sleep
