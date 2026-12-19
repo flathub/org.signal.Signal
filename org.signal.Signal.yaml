@@ -193,8 +193,8 @@ modules:
       # moves, so the checker below cannot be left to bump it unattended.
       - type: git
         url: https://github.com/signalapp/Signal-Desktop.git
-        tag: v8.39.1
-        commit: 6f9c4d712cef2cce9058d0427c1cf782a5e2953e
+        tag: v8.39.3
+        commit: 1b0f205b9acb6282e16eaaca960da6d01c88fbf5
         x-checker-data:
           type: git
           # Stable releases only; beta tags look like v8.28.0-beta.3.
