@@ -45,6 +45,14 @@ Additionally, Nvidia devices may need the GPU sandbox disabled:
 flatpak override --user --env=SIGNAL_DISABLE_GPU_SANDBOX=1 org.signal.Signal
 ```
 
+The camera is accessed through the camera portal (PipeWire).
+Since Flatpak 1.19, Signal has no direct access to camera devices.
+If the camera is not detected, grant it:
+
+```bash
+flatpak override --user --device=all org.signal.Signal
+```
+
 ## Issue reporting
 
 **Please only report issues in this repo that are specific to the flatpak version.**

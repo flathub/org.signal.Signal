@@ -83,6 +83,13 @@ if is_true SIGNAL_DISABLE_GPU_SANDBOX; then
     )
 fi
 
+# Access the camera through the camera portal (PipeWire) instead of /dev/video*,
+# which is not exposed to the sandbox. If the portal is unavailable, Chromium
+# falls back to V4L2, which only finds cameras with --device=all.
+EXTRA_ARGS+=(
+    "--enable-features=WebRtcPipeWireCamera"
+)
+
 echo "Debug: Will run signal with the following arguments:" "${EXTRA_ARGS[@]}"
 echo "Debug: Additionally, user gave: $*"
 
